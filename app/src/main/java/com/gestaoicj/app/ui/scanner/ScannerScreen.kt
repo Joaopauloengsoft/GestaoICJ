@@ -1,5 +1,25 @@
 package com.gestaoicj.app.ui.scanner
 
+import android.content.Intent
+import android.media.AudioManager
+import android.media.ToneGenerator
+import android.net.Uri
+import android.provider.Settings
+import androidx.camera.core.Camera
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material.icons.outlined.FlashlightOff
+import androidx.compose.material.icons.outlined.FlashlightOn
+import androidx.compose.material.icons.outlined.Keyboard
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -82,7 +102,31 @@ fun ScannerScreen(
         if (!permissaoGranted) permissaoLauncher.launch(Manifest.permission.CAMERA)
     }
 
-    val onBarcodeDetectedRef = rememberUpdatedState(onBarcodeDetected)
+    val haptic = LocalHapticFeedback.current
+    var camera by remember { mutableStateOf<Camera?>(null) }
+    var lanternaLigada by rememberSaveable { mutableStateOf(false) }
+    var digitando by rememberSaveable { mutableStateOf(false) }
+
+    // bipe + vibração confirmam a leitura antes de trocar de tela
+    val aoDetectar: (String) -> Unit = { codigo ->
+        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+        runCatching {
+            ToneGenerator(AudioManager.STREAM_NOTIFICATION, 80).startTone(ToneGenerator.TONE_PROP_BEEP, 150)
+        }
+        onBarcodeDetected(codigo)
+    }
+
+    if (digitando) {
+        DialogoDigitarCodigo(
+            onConfirmar = { codigo ->
+                digitando = false
+                onBarcodeDetected(codigo)
+            },
+            onCancelar = { digitando = false },
+        )
+    }
+
+    val onBarcodeDetectedRef = rememberUpdatedState(aoDetectar)
     val jaDetectado = remember { mutableStateOf(false) }
     val previewView = remember { PreviewView(context) }
     val executor = remember { Executors.newSingleThreadExecutor() }
@@ -109,7 +153,7 @@ fun ScannerScreen(
                 }
             try {
                 provider.unbindAll()
-                provider.bindToLifecycle(
+                camera = provider.bindToLifecycle(
                     lifecycleOwner, CameraSelector.DEFAULT_BACK_CAMERA, preview, imageAnalysis
                 )
             } catch (_: Exception) {}
@@ -158,16 +202,37 @@ fun ScannerScreen(
                 )
             }
 
-            Text(
-                text = "Aponte a câmera para o código de barras",
-                color = Color.White.copy(alpha = 0.85f),
-                style = MaterialTheme.typography.bodySmall,
-                textAlign = TextAlign.Center,
+            Column(
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(start = 48.dp, end = 48.dp, bottom = 48.dp),
-            )
+                    .padding(start = 32.dp, end = 32.dp, bottom = 40.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(20.dp),
+            ) {
+                Text(
+                    text = "Aponte a câmera para o código de barras ou QR Code",
+                    color = Color.White.copy(alpha = 0.85f),
+                    style = MaterialTheme.typography.bodySmall,
+                    textAlign = TextAlign.Center,
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    BotaoScanner(
+                        icone = if (lanternaLigada) Icons.Outlined.FlashlightOff else Icons.Outlined.FlashlightOn,
+                        texto = if (lanternaLigada) "Desligar luz" else "Lanterna",
+                        visivel = camera?.cameraInfo?.hasFlashUnit() == true,
+                        onClick = {
+                            lanternaLigada = !lanternaLigada
+                            camera?.cameraControl?.enableTorch(lanternaLigada)
+                        },
+                    )
+                    BotaoScanner(
+                        icone = Icons.Outlined.Keyboard,
+                        texto = "Digitar código",
+                        onClick = { digitando = true },
+                    )
+                }
+            }
         } else {
             Column(
                 modifier = Modifier
@@ -183,11 +248,30 @@ fun ScannerScreen(
                     textAlign = TextAlign.Center,
                 )
                 Text(
-                    text = "Acesse as configurações do dispositivo para conceder acesso à câmera.",
+                    text = "Conceda acesso à câmera nas configurações ou digite o código manualmente.",
                     color = Color.White.copy(alpha = 0.7f),
                     style = MaterialTheme.typography.bodySmall,
                     textAlign = TextAlign.Center,
                 )
+                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                    BotaoScanner(
+                        icone = Icons.Outlined.Settings,
+                        texto = "Configurações",
+                        onClick = {
+                            context.startActivity(
+                                Intent(
+                                    Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.fromParts("package", context.packageName, null),
+                                )
+                            )
+                        },
+                    )
+                    BotaoScanner(
+                        icone = Icons.Outlined.Keyboard,
+                        texto = "Digitar código",
+                        onClick = { digitando = true },
+                    )
+                }
             }
         }
 
@@ -210,6 +294,44 @@ fun ScannerScreen(
             )
         }
     }
+}
+
+@Composable
+private fun BotaoScanner(icone: ImageVector, texto: String, onClick: () -> Unit, visivel: Boolean = true) {
+    if (!visivel) return
+    Row(
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.large)
+            .background(Color.Black.copy(alpha = 0.55f))
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(icone, contentDescription = null, tint = Color.White, modifier = Modifier.size(18.dp))
+        Text(texto, color = Color.White, style = MaterialTheme.typography.labelLarge)
+    }
+}
+
+@Composable
+private fun DialogoDigitarCodigo(onConfirmar: (String) -> Unit, onCancelar: () -> Unit) {
+    var codigo by rememberSaveable { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        title = { Text("Digitar código") },
+        text = {
+            OutlinedTextField(
+                value = codigo,
+                onValueChange = { codigo = it.trim() },
+                label = { Text("Código de barras ou interno") },
+                singleLine = true,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirmar(codigo) }, enabled = codigo.isNotBlank()) { Text("Buscar") }
+        },
+        dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } },
+    )
 }
 
 private class BarcodeAnalyzer(
