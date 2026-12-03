@@ -42,6 +42,13 @@ class SyncScheduler @Inject constructor(
         )
     }
 
+    fun cancelar() {
+        WorkManager.getInstance(context).apply {
+            cancelUniqueWork(TRABALHO_IMEDIATO)
+            cancelUniqueWork(TRABALHO_PERIODICO)
+        }
+    }
+
     fun iniciarPeriodico() {
         val pedido = PeriodicWorkRequestBuilder<SyncWorker>(6, TimeUnit.HOURS)
             .setConstraints(regras)

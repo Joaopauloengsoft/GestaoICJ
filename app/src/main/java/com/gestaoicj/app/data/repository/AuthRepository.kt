@@ -110,7 +110,12 @@ class AuthRepository @Inject constructor(
         auth.sendPasswordResetEmail(email.trim()).await()
     }
 
-    fun sair() = auth.signOut()
+    fun sair() {
+        // Os dados locais continuam no aparelho (separados por uid) e as
+        // pendências são enviadas no próximo login deste usuário.
+        scheduler.cancelar()
+        auth.signOut()
+    }
 
     suspend fun atualizarNome(nome: String): Result<Unit> = resultado {
         val uid = uidAtual ?: error("Sessão expirada. Entre novamente.")
@@ -127,6 +132,9 @@ class AuthRepository @Inject constructor(
             ),
             SetOptions.merge()
         ).await()
+
+        // Room é a fonte da verdade da tela: sem isso o nome não mudava no app
+        usuarioDao.salvar(novo)
     }
 
     suspend fun alterarSenha(senhaAtual: String, novaSenha: String): Result<Unit> = resultado {

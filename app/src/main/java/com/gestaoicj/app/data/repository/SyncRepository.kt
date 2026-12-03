@@ -9,21 +9,42 @@ import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 
+/*
+ * Estratégia offline-first: o Room é a fonte da verdade e o Firestore é a
+ * cópia na nuvem. Estrutura no Firestore:
+ *   usuarios/{uid}
+ *   usuarios/{uid}/produtos/{produtoId}
+ *   usuarios/{uid}/movimentos/{movimentoId}
+ */
 class SyncRepository @Inject constructor(
     private val db: FirebaseFirestore,
     private val produtoDao: ProdutoDao,
     private val movimentoDao: MovimentoDao
 ) {
 
+    private companion object {
+        // limite do Firestore é 500 operações por lote
+        const val TAMANHO_LOTE = 400
+    }
+
     suspend fun enviarPendentes(uid: String) {
         val ref = db.collection("usuarios").document(uid)
-        for (produto in produtoDao.pendentes(uid)) {
-            ref.collection("produtos").document(produto.id).set(produto.toMap()).await()
-            produtoDao.marcarSincronizado(produto.id, produto.updatedAt)
+
+        // Produtos antes dos movimentos, para o histórico nunca apontar
+        // para um produto que ainda não existe na nuvem
+        for (lote in produtoDao.pendentes(uid).chunked(TAMANHO_LOTE)) {
+            val batch = db.batch()
+            lote.forEach { batch.set(ref.collection("produtos").document(it.id), it.toMap()) }
+            batch.commit().await()
+            // só marca se o produto não mudou enquanto o lote era enviado
+            lote.forEach { produtoDao.marcarSincronizado(it.id, it.updatedAt) }
         }
-        for (movimento in movimentoDao.pendentes(uid)) {
-            ref.collection("movimentos").document(movimento.id).set(movimento.toMap()).await()
-            movimentoDao.marcarSincronizado(movimento.id)
+
+        for (lote in movimentoDao.pendentes(uid).chunked(TAMANHO_LOTE)) {
+            val batch = db.batch()
+            lote.forEach { batch.set(ref.collection("movimentos").document(it.id), it.toMap()) }
+            batch.commit().await()
+            lote.forEach { movimentoDao.marcarSincronizado(it.id) }
         }
     }
 
@@ -31,15 +52,22 @@ class SyncRepository @Inject constructor(
     suspend fun baixarTudo(uid: String) {
         val ref = db.collection("usuarios").document(uid)
 
-        for (daNuvem in ref.collection("produtos").get().await().documents.map { it.toProdutoEntity(uid) }) {
+        val produtosDaNuvem = ref.collection("produtos").get().await().documents
+            .map { it.toProdutoEntity(uid) }
+
+        for (daNuvem in produtosDaNuvem) {
             val local = produtoDao.buscarPorId(daNuvem.id)
+            // última escrita vence, mas nunca sobrescreve alteração local pendente
             val deveSobrescrever = local == null ||
                     (local.sincronizado && daNuvem.updatedAt >= local.updatedAt)
             if (deveSobrescrever) produtoDao.salvar(daNuvem)
         }
 
-        movimentoDao.salvarTodos(
-            ref.collection("movimentos").get().await().documents.map { it.toMovimentoEntity(uid) }
-        )
+        // ignora movimentos cujo produto não existe localmente (evita erro de FK)
+        val movimentos = ref.collection("movimentos").get().await().documents
+            .map { it.toMovimentoEntity(uid) }
+            .filter { produtoDao.buscarPorId(it.produtoId) != null }
+
+        movimentoDao.salvarTodos(movimentos)
     }
 }

@@ -33,7 +33,12 @@ class SyncWorker @AssistedInject constructor(
         val uid = auth.currentUser?.uid ?: return Result.success()
 
         return try {
-            withTimeout(TIMEOUT_MS) { sync.enviarPendentes(uid) }
+            withTimeout(TIMEOUT_MS) {
+                // primeiro envia o que foi feito offline, depois baixa o que
+                // outros aparelhos da mesma conta enviaram
+                sync.enviarPendentes(uid)
+                sync.baixarTudo(uid)
+            }
             Log.d(TAG, "Sincronização concluída")
             Result.success()
         } catch (e: TimeoutCancellationException) {
