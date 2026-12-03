@@ -11,6 +11,14 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -55,17 +63,31 @@ data class Movimentacao(
     val quantidade: Int,
     val unidade: String,
     val numeroVenda: String? = null,
+    val motivo: String? = null,       // "Venda" ou "Retirada" (só saídas)
+    val usuario: String = "",         // quem fez a operação
+    val observacao: String? = null,
 )
+
+/** Períodos do filtro do histórico; dias = null significa todo o histórico. */
+enum class PeriodoHistorico(val rotulo: String, val dias: Int?) {
+    SeteDias("7 dias", 7),
+    TrintaDias("30 dias", 30),
+    NoventaDias("90 dias", 90),
+    Tudo("Tudo", null),
+}
 
 @Composable
 fun HistoricoEstoqueScreen(
     movimentacoes: List<Movimentacao>,
     filtro: FiltroMovimentacao,
     onFiltroChange: (FiltroMovimentacao) -> Unit,
-    periodoRotulo: String,
-    onPeriodoClick: () -> Unit,
+    periodo: PeriodoHistorico,
+    onPeriodoChange: (PeriodoHistorico) -> Unit,
     periodoTexto: String,
     modifier: Modifier = Modifier,
+    produtoFiltro: String? = null,
+    onLimparProduto: () -> Unit = {},
+    onExportar: () -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -83,7 +105,7 @@ fun HistoricoEstoqueScreen(
         ) {
             CabecalhoTela(
                 titulo = "Histórico do estoque",
-                subtitulo = "Acompanhe as entradas e as saídas por vendas.",
+                subtitulo = "Acompanhe as entradas e as saídas: quem fez, quando e por quê.",
             )
 
             Column(
@@ -93,12 +115,16 @@ fun HistoricoEstoqueScreen(
                 Filtros(
                     selecionado = filtro,
                     onSelecionar = onFiltroChange,
-                    periodoRotulo = periodoRotulo,
-                    onPeriodoClick = onPeriodoClick,
+                    periodo = periodo,
+                    onPeriodoChange = onPeriodoChange,
                 )
+                if (produtoFiltro != null) {
+                    FiltroDeProduto(nome = produtoFiltro, onLimpar = onLimparProduto)
+                }
                 ListaDeMovimentacoes(
                     movimentacoes = movimentacoes,
                     periodoTexto = periodoTexto,
+                    onExportar = onExportar,
                     modifier = Modifier.weight(1f, fill = false),
                 )
             }
@@ -112,10 +138,11 @@ fun HistoricoEstoqueScreen(
 private fun Filtros(
     selecionado: FiltroMovimentacao,
     onSelecionar: (FiltroMovimentacao) -> Unit,
-    periodoRotulo: String,
-    onPeriodoClick: () -> Unit,
+    periodo: PeriodoHistorico,
+    onPeriodoChange: (PeriodoHistorico) -> Unit,
 ) {
     val forma = MaterialTheme.shapes.medium
+    var menuAberto by remember { mutableStateOf(false) }
     val cores = MaterialTheme.colorScheme
 
     Row(
@@ -142,13 +169,26 @@ private fun Filtros(
             )
         }
         // A 4ª aba é o seletor de período: nunca fica marcada, só abre a escolha.
-        Segmento(
-            texto = periodoRotulo,
-            ativo = false,
-            modifier = Modifier
-                .weight(1f)
-                .clickable(role = Role.Button, onClick = onPeriodoClick),
-        )
+        Box(modifier = Modifier.weight(1f)) {
+            Segmento(
+                texto = "${periodo.rotulo} ▾",
+                ativo = false,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable(role = Role.Button, onClick = { menuAberto = true }),
+            )
+            DropdownMenu(expanded = menuAberto, onDismissRequest = { menuAberto = false }) {
+                PeriodoHistorico.entries.forEach { opcao ->
+                    DropdownMenuItem(
+                        text = { Text(opcao.rotulo) },
+                        onClick = {
+                            menuAberto = false
+                            onPeriodoChange(opcao)
+                        },
+                    )
+                }
+            }
+        }
     }
 }
 
@@ -174,9 +214,39 @@ private fun Segmento(texto: String, ativo: Boolean, modifier: Modifier = Modifie
 }
 
 @Composable
+private fun FiltroDeProduto(nome: String, onLimpar: () -> Unit) {
+    val cores = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.small)
+            .background(cores.primary)
+            .clickable(role = Role.Button, onClick = onLimpar)
+            .padding(horizontal = 12.dp, vertical = 6.dp),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = "Produto: $nome",
+            style = MaterialTheme.typography.labelLarge,
+            color = cores.onPrimary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Icon(
+            imageVector = Icons.Outlined.Close,
+            contentDescription = "Remover filtro de produto",
+            tint = cores.onPrimary,
+            modifier = Modifier.size(14.dp),
+        )
+    }
+}
+
+@Composable
 private fun ListaDeMovimentacoes(
     movimentacoes: List<Movimentacao>,
     periodoTexto: String,
+    onExportar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val forma = MaterialTheme.shapes.medium
@@ -204,6 +274,15 @@ private fun ListaDeMovimentacoes(
             )
         }
 
+        if (movimentacoes.isEmpty()) {
+            Text(
+                text = "Nenhuma movimentação neste período.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = cores.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 24.dp),
+            )
+        }
+
         LazyColumn(
             modifier = Modifier
                 .weight(1f, fill = false)
@@ -216,11 +295,28 @@ private fun ListaDeMovimentacoes(
             }
         }
 
-        Text(
-            text = "Da movimentação mais recente para a mais antiga.",
-            style = MaterialTheme.typography.labelSmall,
-            color = cores.onSurfaceVariant,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "Da mais recente para a mais antiga.",
+                style = MaterialTheme.typography.labelSmall,
+                color = cores.onSurfaceVariant,
+            )
+            if (movimentacoes.isNotEmpty()) {
+                Text(
+                    text = "Exportar CSV",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = cores.primary,
+                    modifier = Modifier
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable(role = Role.Button, onClick = onExportar)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+            }
+        }
     }
 }
 
@@ -234,12 +330,12 @@ private fun LinhaDeMovimentacao(item: Movimentacao, ultimo: Boolean) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(84.dp),
+            .heightIn(min = 84.dp),
     ) {
         Row(
             modifier = Modifier
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -259,7 +355,7 @@ private fun LinhaDeMovimentacao(item: Movimentacao, ultimo: Boolean) {
                         modifier = Modifier.size(12.dp),
                     )
                     Text(
-                        text = if (entrada) "Entrada" else "Saída · Venda",
+                        text = if (entrada) "Entrada" else "Saída · ${item.motivo ?: "Venda"}",
                         style = tipografia.labelSmall.copy(fontWeight = FontWeight.Medium),
                         color = corDestaque,
                         maxLines = 1,
@@ -283,12 +379,21 @@ private fun LinhaDeMovimentacao(item: Movimentacao, ultimo: Boolean) {
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
-                    text = item.dataHora,
+                    text = if (item.usuario.isBlank()) item.dataHora else "${item.dataHora} · ${item.usuario}",
                     style = tipografia.labelSmall,
                     color = cores.onSurfaceVariant,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
+                if (!item.observacao.isNullOrBlank()) {
+                    Text(
+                        text = item.observacao,
+                        style = tipografia.labelSmall,
+                        color = cores.onSurfaceVariant,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
 
             // 56dp no design; widthIn deixa crescer se a quantidade tiver mais dígitos.
@@ -339,8 +444,8 @@ private fun HistoricoPreview(darkTheme: Boolean) {
             ),
             filtro = FiltroMovimentacao.Todas,
             onFiltroChange = {},
-            periodoRotulo = "7 dias",
-            onPeriodoClick = {},
+            periodo = PeriodoHistorico.SeteDias,
+            onPeriodoChange = {},
             periodoTexto = "12–13 out. 2026",
         )
     }

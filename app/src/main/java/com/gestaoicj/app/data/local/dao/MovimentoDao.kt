@@ -20,7 +20,7 @@ interface MovimentoDao {
     suspend fun salvarTodos(movimentos: List<MovimentoEntity>)
 
     // Tela Histórico (UC08). Filtros opcionais:
-    //  tipo = null, motivo = null  -> sem filtro
+    //  tipo = null, motivo = null, produtoId = null -> sem filtro
     //  inicio = 0, fim = Long.MAX_VALUE -> sem filtro de período
     @Query(
         """
@@ -31,6 +31,7 @@ interface MovimentoDao {
         WHERE p.usuario_id = :uid
           AND (:tipo IS NULL OR m.tipo = :tipo)
           AND (:motivo IS NULL OR m.motivo = :motivo)
+          AND (:produtoId IS NULL OR m.produto_id = :produtoId)
           AND m.data_hora BETWEEN :inicio AND :fim
         ORDER BY m.data_hora DESC
         """
@@ -40,7 +41,8 @@ interface MovimentoDao {
         tipo: String?,
         motivo: String?,
         inicio: Long,
-        fim: Long
+        fim: Long,
+        produtoId: String? = null
     ): Flow<List<MovimentoComProduto>>
 
     // Sincronização (Etapa 9)

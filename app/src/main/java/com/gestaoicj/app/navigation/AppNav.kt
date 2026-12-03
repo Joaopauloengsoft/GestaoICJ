@@ -27,6 +27,7 @@ import com.gestaoicj.app.ui.cadastro.CadastroContaScreen
 import com.gestaoicj.app.ui.estoque.EstoqueScreen
 import com.gestaoicj.app.ui.estoque.EstoqueViewModel
 import com.gestaoicj.app.ui.historico.HistoricoEstoqueScreen
+import com.gestaoicj.app.ui.historico.exportarHistoricoCsv
 import com.gestaoicj.app.ui.login.LoginScreen
 import com.gestaoicj.app.ui.mapper.paraPerfil
 import com.gestaoicj.app.ui.movimento.MovimentoScreen
@@ -258,6 +259,13 @@ fun AppNav(
                         estoqueVm.limparErroOperacao()
                         estoqueVm.excluirProduto()
                     },
+                    onVerHistorico = {
+                        estoqueVm.filtrarHistoricoPorProduto(produto)
+                        nav.navigate(Screen.Historico.route) {
+                            popUpTo(Screen.Estoque.route) { saveState = true }
+                            launchSingleTop = true
+                        }
+                    },
                     onVoltar = { nav.navigateUp() }
                 )
                 LaunchedEffect(Unit) {
@@ -273,13 +281,18 @@ fun AppNav(
             composable(Screen.Historico.route) {
                 val movimentacoes by estoqueVm.movimentacoes.collectAsStateWithLifecycle()
                 val filtro by estoqueVm.filtro.collectAsStateWithLifecycle()
+                val periodo by estoqueVm.periodo.collectAsStateWithLifecycle()
+                val produtoFiltro by estoqueVm.produtoHistorico.collectAsStateWithLifecycle()
                 HistoricoEstoqueScreen(
                     movimentacoes = movimentacoes,
                     filtro = filtro,
                     onFiltroChange = estoqueVm::onFiltroChange,
-                    periodoRotulo = estoqueVm.periodoRotulo,
-                    onPeriodoClick = {},
-                    periodoTexto = estoqueVm.periodoTexto()
+                    periodo = periodo,
+                    onPeriodoChange = estoqueVm::onPeriodoChange,
+                    periodoTexto = estoqueVm.periodoTexto(periodo),
+                    produtoFiltro = produtoFiltro?.nome,
+                    onLimparProduto = { estoqueVm.filtrarHistoricoPorProduto(null) },
+                    onExportar = { exportarHistoricoCsv(context, movimentacoes) },
                 )
             }
 

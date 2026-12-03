@@ -15,6 +15,7 @@ import kotlinx.coroutines.delay
 import com.gestaoicj.app.data.repository.mensagemAmigavel
 import com.gestaoicj.app.ui.historico.FiltroMovimentacao
 import com.gestaoicj.app.ui.historico.Movimentacao
+import com.gestaoicj.app.ui.historico.PeriodoHistorico
 import com.gestaoicj.app.ui.mapper.formatarDia
 import com.gestaoicj.app.ui.mapper.formatarDiaCompleto
 import com.gestaoicj.app.ui.mapper.paraReposicao
@@ -45,7 +46,6 @@ class EstoqueViewModel @Inject constructor(
 ) : ViewModel() {
 
     private companion object {
-        const val DIAS_DO_PERIODO = 7
         const val UM_DIA_MS = 24L * 60 * 60 * 1000
     }
 
@@ -85,16 +85,31 @@ class EstoqueViewModel @Inject constructor(
         _filtro.value = filtro
     }
 
-    val periodoRotulo: String = "$DIAS_DO_PERIODO dias"
+    private val _periodo = MutableStateFlow(PeriodoHistorico.SeteDias)
+    val periodo: StateFlow<PeriodoHistorico> = _periodo
 
-    fun periodoTexto(): String {
+    fun onPeriodoChange(periodo: PeriodoHistorico) {
+        _periodo.value = periodo
+    }
+
+    // Filtro opcional por produto (aberto a partir da tela Editar produto)
+    private val _produtoHistorico = MutableStateFlow<Produto?>(null)
+    val produtoHistorico: StateFlow<Produto?> = _produtoHistorico
+
+    fun filtrarHistoricoPorProduto(produto: Produto?) {
+        _produtoHistorico.value = produto
+        if (produto != null) _periodo.value = PeriodoHistorico.Tudo
+    }
+
+    fun periodoTexto(periodo: PeriodoHistorico): String {
+        val dias = periodo.dias ?: return "Todo o histórico"
         val agora = System.currentTimeMillis()
-        return "${formatarDia(agora - DIAS_DO_PERIODO * UM_DIA_MS)} – ${formatarDiaCompleto(agora)}"
+        return "${formatarDia(agora - dias * UM_DIA_MS)} – ${formatarDiaCompleto(agora)}"
     }
 
     val movimentacoes: StateFlow<List<Movimentacao>> =
-        combine(uid, _filtro) { u, f -> u to f }
-            .flatMapLatest { (u, f) ->
+        combine(uid, _filtro, _periodo, _produtoHistorico) { u, f, p, prod -> Quadra(u, f, p, prod?.id) }
+            .flatMapLatest { (u, f, p, produtoId) ->
                 if (u == null) {
                     flowOf(emptyList<MovimentoComProduto>())
                 } else {
@@ -103,8 +118,8 @@ class EstoqueViewModel @Inject constructor(
                         FiltroMovimentacao.Entradas -> TipoMovimento.ENTRADA
                         FiltroMovimentacao.Saidas -> TipoMovimento.SAIDA
                     }
-                    val inicio = System.currentTimeMillis() - DIAS_DO_PERIODO * UM_DIA_MS
-                    repo.observarHistorico(u, tipo = tipo, inicio = inicio)
+                    val inicio = p.dias?.let { System.currentTimeMillis() - it * UM_DIA_MS } ?: 0L
+                    repo.observarHistorico(u, tipo = tipo, inicio = inicio, produtoId = produtoId)
                 }
             }
             .map { lista -> lista.map { it.paraTela() } }
@@ -227,3 +242,6 @@ class EstoqueViewModel @Inject constructor(
         }
     }
 }
+
+
+private data class Quadra<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)

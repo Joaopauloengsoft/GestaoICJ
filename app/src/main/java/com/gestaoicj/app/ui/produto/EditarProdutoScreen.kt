@@ -57,6 +57,7 @@ fun EditarProdutoScreen(
     onExcluir: () -> Unit,
     onVoltar: () -> Unit,
     modifier: Modifier = Modifier,
+    onVerHistorico: () -> Unit = {},
 ) {
     var nome by rememberSaveable(produto?.id) { mutableStateOf(produto?.nome ?: "") }
     var minimo by rememberSaveable(produto?.id) { mutableStateOf((produto?.estoqueMinimo ?: 0).toString()) }
@@ -219,6 +220,15 @@ fun EditarProdutoScreen(
                             )
                         }
                     }
+
+                    Text(
+                        text = "Ver histórico do produto",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier
+                            .align(Alignment.CenterHorizontally)
+                            .clickable(role = Role.Button, onClick = onVerHistorico),
+                    )
 
                     Text(
                         text = "Excluir produto",

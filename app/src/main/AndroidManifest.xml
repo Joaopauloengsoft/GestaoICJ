@@ -32,6 +32,17 @@
                 android:value="androidx.startup"
                 tools:node="remove" />
         </provider>
+        <!-- Compartilhar o CSV exportado do histórico -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.arquivos"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/arquivos_compartilhados" />
+        </provider>
+
         <activity
             android:name=".MainActivity"
             android:exported="true"

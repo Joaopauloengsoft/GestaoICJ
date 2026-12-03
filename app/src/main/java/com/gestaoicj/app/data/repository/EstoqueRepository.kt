@@ -35,8 +35,9 @@ class EstoqueRepository @Inject constructor(
         tipo: TipoMovimento? = null,
         motivo: MotivoSaida? = null,
         inicio: Long = 0L,
-        fim: Long = Long.MAX_VALUE
-    ) = movimentoDao.observarHistorico(uid, tipo?.name, motivo?.name, inicio, fim)
+        fim: Long = Long.MAX_VALUE,
+        produtoId: String? = null
+    ) = movimentoDao.observarHistorico(uid, tipo?.name, motivo?.name, inicio, fim, produtoId)
 
     suspend fun buscarProdutoAtivo(uid: String, codigo: String): ProdutoEntity? =
         produtoDao.buscarPorCodigo(uid, codigo.trim())?.takeIf { !it.excluido }

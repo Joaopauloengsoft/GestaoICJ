@@ -53,6 +53,13 @@ fun MovimentoComProduto.paraTela() = Movimentacao(
     quantidade = quantidade,
     unidade = produtoUnidade,
     numeroVenda = null,
+    motivo = when (motivo) {
+        "VENDA" -> "Venda"
+        "RETIRADA" -> "Retirada"
+        else -> null
+    },
+    usuario = usuarioNome,
+    observacao = observacao,
 )
 
 fun UsuarioEntity?.paraPerfil() = Perfil(
