@@ -10,6 +10,7 @@ import com.gestaoicj.app.data.local.Gatilhos
 import com.gestaoicj.app.data.local.entity.MovimentoEntity
 import com.gestaoicj.app.data.local.entity.ProdutoEntity
 import com.gestaoicj.app.data.local.entity.UsuarioEntity
+import com.gestaoicj.app.data.notificacao.Notificador
 import com.gestaoicj.app.data.repository.EstoqueRepository
 import com.gestaoicj.app.data.repository.SyncScheduler
 import com.gestaoicj.app.data.local.entity.MotivoSaida
@@ -40,7 +41,7 @@ class BancoDeDadosTest {
         db = Room.inMemoryDatabaseBuilder(context, AppDatabase::class.java)
             .addCallback(Gatilhos.callback)
             .build()
-        repo = EstoqueRepository(db, db.produtoDao(), db.movimentoDao(), db.usuarioDao(), SyncScheduler(context))
+        repo = EstoqueRepository(db, db.produtoDao(), db.movimentoDao(), db.usuarioDao(), SyncScheduler(context), Notificador(context))
         db.usuarioDao().salvar(UsuarioEntity(uid, "Maria", "maria@teste.com", createdAt = 0L))
     }
 

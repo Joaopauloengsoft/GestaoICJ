@@ -1,6 +1,12 @@
 package com.gestaoicj.app.navigation
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
@@ -60,6 +66,19 @@ fun AppNav(
 
     val mostrarBarra = bottomItems.any { it.screen.route == currentRoute }
     val snackbar = remember { SnackbarHostState() }
+
+    // Android 13+: pede permissão para o aviso de estoque baixo depois do login
+    val pedirNotificacao = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { /* se negar, o app só não mostra o aviso */ }
+    LaunchedEffect(auth.logado) {
+        if (auth.logado && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            pedirNotificacao.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+    }
 
     // Depois de cada entrada/saída: Snackbar com "Desfazer" (gera um estorno)
     LaunchedEffect(Unit) {

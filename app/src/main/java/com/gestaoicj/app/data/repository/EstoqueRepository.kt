@@ -9,6 +9,7 @@ import com.gestaoicj.app.data.local.entity.MotivoSaida
 import com.gestaoicj.app.data.local.entity.MovimentoEntity
 import com.gestaoicj.app.data.local.entity.ProdutoEntity
 import com.gestaoicj.app.data.local.entity.TipoMovimento
+import com.gestaoicj.app.data.notificacao.Notificador
 import java.util.UUID
 import javax.inject.Inject
 
@@ -17,7 +18,8 @@ class EstoqueRepository @Inject constructor(
     private val produtoDao: ProdutoDao,
     private val movimentoDao: MovimentoDao,
     private val usuarioDao: UsuarioDao,
-    private val scheduler: SyncScheduler
+    private val scheduler: SyncScheduler,
+    private val notificador: Notificador
 ) {
 
     private companion object {
@@ -127,6 +129,7 @@ class EstoqueRepository @Inject constructor(
                 requireNotNull(motivo) { "Informe o motivo da saída: venda ou retirada" }
         }
 
+        var alertaEstoqueBaixo: ProdutoEntity? = null
         val movimento = db.withTransaction {
             val quem = nomeDe(uid)
 
@@ -141,11 +144,17 @@ class EstoqueRepository @Inject constructor(
             check(nova >= 0) { "Estoque insuficiente (disponível: ${produto.quantidade})" }
 
             val agora = System.currentTimeMillis()
-            produtoDao.salvar(produto.copy(quantidade = nova, updatedAt = agora, sincronizado = false))
+            val atualizado = produto.copy(quantidade = nova, updatedAt = agora, sincronizado = false)
+            produtoDao.salvar(atualizado)
+            // avisa só na saída que fez o produto chegar ao mínimo (não a cada saída)
+            if (produto.quantidade > produto.estoqueMinimo && nova <= produto.estoqueMinimo) {
+                alertaEstoqueBaixo = atualizado
+            }
             novoMovimento(uid, quem, produto.id, tipo, motivoFinal, quantidade, agora, observacao?.trim()?.ifEmpty { null })
                 .also { movimentoDao.inserir(it) }
         }
 
+        alertaEstoqueBaixo?.let { notificador.estoqueBaixo(it) }
         scheduler.agendar()
         movimento
     }
