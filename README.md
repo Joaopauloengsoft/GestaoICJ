@@ -6,12 +6,14 @@ Aplicativo Android de controle de estoque com leitura de código de barras e QR 
 
 - Cadastro de conta, login e recuperação de senha (Firebase Authentication)
 - Lista de estoque com busca por nome ou código e indicador de estoque baixo
-- Scanner com CameraX + ML Kit; código novo abre o cadastro já preenchido
+- Lista de estoque ordenável (nome, estoque baixo, saldo)
+- Scanner com CameraX + ML Kit, lanterna, bipe/vibração e entrada manual do código; código novo abre o cadastro já preenchido
 - Sugestão de nome e foto do produto pela API pública **Open Food Facts** (Retrofit + OkHttp + Coil)
-- Entrada e saída (venda ou retirada) com bloqueio de estoque negativo
-- Histórico de movimentações com filtro por tipo
-- Reposição: produtos com quantidade menor ou igual ao estoque mínimo
-- Meus Dados: editar nome, alterar senha e sair
+- Entrada e saída (venda ou retirada) com observação, bloqueio de estoque negativo e **Desfazer** (estorno registrado no histórico)
+- Histórico com quem fez, motivo e observação; filtros por tipo, período (7/30/90 dias ou tudo) e produto; exportação em CSV
+- Reposição: produtos no estoque mínimo, quanto falta, atalho para registrar a entrada e compartilhamento da lista
+- Notificação local quando uma saída deixa o produto no estoque mínimo
+- Meus Dados: editar nome, alterar senha, tema claro/escuro (DataStore) e sair
 - Funciona offline e sincroniza com o Cloud Firestore em segundo plano
 
 ## Arquitetura
@@ -67,4 +69,4 @@ firebase deploy --only firestore:rules
 
 ## Tecnologias
 
-Kotlin · Jetpack Compose · Material 3 · Navigation Compose · Hilt · Room · Coroutines/Flow · WorkManager · CameraX · ML Kit · Firebase Auth · Cloud Firestore · Retrofit · OkHttp · Coil
+Kotlin · Jetpack Compose · Material 3 · Navigation Compose · Hilt · Room · DataStore · Coroutines/Flow · WorkManager · CameraX · ML Kit · Firebase Auth · Cloud Firestore · Retrofit · OkHttp · Coil
