@@ -14,6 +14,7 @@ fun ProdutoEntity.toMap(): Map<String, Any?> = mapOf(
     "quantidade" to quantidade,
     "estoqueMinimo" to estoqueMinimo,
     "unidade" to unidade,
+    "imagemUrl" to imagemUrl,
     "createdAt" to Timestamp(Date(createdAt)),
     "updatedAt" to Timestamp(Date(updatedAt)),
     "excluido" to excluido
@@ -45,6 +46,7 @@ fun DocumentSnapshot.toProdutoEntity(uid: String): ProdutoEntity = ProdutoEntity
     quantidade = (getLong("quantidade") ?: 0L).toInt(),
     estoqueMinimo = (getLong("estoqueMinimo") ?: 0L).toInt(),
     unidade = getString("unidade") ?: "un",
+    imagemUrl = getString("imagemUrl"),
     createdAt = getTimestamp("createdAt")?.toDate()?.time ?: 0L,
     updatedAt = getTimestamp("updatedAt")?.toDate()?.time ?: 0L,
     sincronizado = true,

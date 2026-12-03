@@ -39,6 +39,10 @@ data class ProdutoEntity(
 
     val unidade: String = "un",
 
+    // Foto sugerida pela API Open Food Facts (opcional)
+    @ColumnInfo(name = "imagem_url")
+    val imagemUrl: String? = null,
+
     @ColumnInfo(name = "created_at")
     val createdAt: Long,
 

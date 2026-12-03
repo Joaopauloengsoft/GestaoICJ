@@ -40,6 +40,11 @@ plugins {
     }
 }
 
+ksp {
+    // exporta o esquema do Room (app/schemas) para versionar as migrações
+    arg("room.schemaLocation", "$projectDir/schemas")
+}
+
 dependencies {
     implementation("androidx.navigation:navigation-compose:2.8.0")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.9.3")

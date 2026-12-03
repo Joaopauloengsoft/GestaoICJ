@@ -3,6 +3,8 @@ package com.gestaoicj.app.di
 import android.content.Context
 import androidx.room.Room
 import com.gestaoicj.app.data.local.AppDatabase
+import com.gestaoicj.app.data.local.Gatilhos
+import com.gestaoicj.app.data.local.MIGRACOES
 import com.gestaoicj.app.data.local.dao.MovimentoDao
 import com.gestaoicj.app.data.local.dao.ProdutoDao
 import com.gestaoicj.app.data.local.dao.UsuarioDao
@@ -31,7 +33,10 @@ object DataModule {
     @Provides @Singleton
     fun provideDatabase(@ApplicationContext context: Context): AppDatabase =
         Room.databaseBuilder(context, AppDatabase::class.java, "estoque.db")
-            .fallbackToDestructiveMigration(true)
+            .addMigrations(*MIGRACOES)
+            .addCallback(Gatilhos.callback)
+            // a v1 nunca foi distribuída; só ela pode ser recriada do zero
+            .fallbackToDestructiveMigrationFrom(true, 1)
             .build()
 
     @Provides fun provideUsuarioDao(db: AppDatabase): UsuarioDao = db.usuarioDao()
