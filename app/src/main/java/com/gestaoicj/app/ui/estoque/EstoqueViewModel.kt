@@ -58,12 +58,20 @@ class EstoqueViewModel @Inject constructor(
         _busca.value = texto
     }
 
+    private val _ordem = MutableStateFlow(OrdemEstoque.Nome)
+    val ordem: StateFlow<OrdemEstoque> = _ordem
+
+    fun onOrdemChange(ordem: OrdemEstoque) {
+        _ordem.value = ordem
+    }
+
     val produtos: StateFlow<List<Produto>> =
         combine(uid, _busca) { u, b -> u to b }
             .flatMapLatest { (u, b) ->
                 if (u == null) flowOf(emptyList<ProdutoEntity>()) else repo.observarEstoque(u, b)
             }
             .map { lista -> lista.map { it.paraTela() } }
+            .combine(_ordem) { lista, ordem -> lista.ordenar(ordem) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val totalCadastrados: StateFlow<Int> =

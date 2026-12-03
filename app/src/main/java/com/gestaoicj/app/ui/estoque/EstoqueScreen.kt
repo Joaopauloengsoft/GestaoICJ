@@ -1,5 +1,15 @@
 package com.gestaoicj.app.ui.estoque
 
+import java.text.Collator
+import java.util.Locale
+
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+
 import androidx.compose.ui.layout.ContentScale
 import coil.compose.AsyncImage
 
@@ -58,6 +68,25 @@ data class Produto(
     val imagemUrl: String? = null,
 )
 
+/** Ordenações da lista de estoque. */
+enum class OrdemEstoque(val rotulo: String) {
+    Nome("Nome"),
+    EstoqueBaixo("Estoque baixo"),
+    MenorSaldo("Menor saldo"),
+    MaiorSaldo("Maior saldo"),
+}
+
+// Collator em pt-BR: ignora acentos e maiúsculas ("Álcool" antes de "Borracha")
+private val porNome: Comparator<Produto> =
+    compareBy(Collator.getInstance(Locale("pt", "BR")).apply { strength = Collator.PRIMARY }) { it.nome }
+
+fun List<Produto>.ordenar(ordem: OrdemEstoque): List<Produto> = when (ordem) {
+    OrdemEstoque.Nome -> sortedWith(porNome)
+    OrdemEstoque.EstoqueBaixo -> sortedWith(compareByDescending<Produto> { it.estoqueBaixo }.then(porNome))
+    OrdemEstoque.MenorSaldo -> sortedBy { it.saldo }
+    OrdemEstoque.MaiorSaldo -> sortedByDescending { it.saldo }
+}
+
 @Composable
 fun EstoqueScreen(
     produtos: List<Produto>,
@@ -68,6 +97,8 @@ fun EstoqueScreen(
     totalCadastrados: Int = produtos.size,
     onProdutoClick: (Produto) -> Unit = {},
     onEditarProduto: (Produto) -> Unit = {},
+    ordem: OrdemEstoque = OrdemEstoque.Nome,
+    onOrdemChange: (OrdemEstoque) -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -93,6 +124,9 @@ fun EstoqueScreen(
                 ListaDeProdutos(
                     produtos = produtos,
                     totalCadastrados = totalCadastrados,
+                    busca = busca,
+                    ordem = ordem,
+                    onOrdemChange = onOrdemChange,
                     onProdutoClick = onProdutoClick,
                     onEditarProduto = onEditarProduto,
                     modifier = Modifier.weight(1f, fill = false),
@@ -188,12 +222,16 @@ private fun CampoBusca(valor: String, onValorChange: (String) -> Unit) {
 private fun ListaDeProdutos(
     produtos: List<Produto>,
     totalCadastrados: Int,
+    busca: String,
+    ordem: OrdemEstoque,
+    onOrdemChange: (OrdemEstoque) -> Unit,
     onProdutoClick: (Produto) -> Unit,
     onEditarProduto: (Produto) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val forma = MaterialTheme.shapes.medium
     val cores = MaterialTheme.colorScheme
+    var menuOrdem by remember { mutableStateOf(false) }
 
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Row(
@@ -210,6 +248,39 @@ private fun ListaDeProdutos(
                 text = if (totalCadastrados == 1) "1 cadastrado" else "$totalCadastrados cadastrados",
                 style = MaterialTheme.typography.bodySmall,
                 color = cores.onSurfaceVariant,
+                modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
+            )
+            Box {
+                Text(
+                    text = "${ordem.rotulo} ▾",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = cores.primary,
+                    modifier = Modifier
+                        .clip(MaterialTheme.shapes.small)
+                        .clickable(role = Role.Button, onClick = { menuOrdem = true })
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                )
+                DropdownMenu(expanded = menuOrdem, onDismissRequest = { menuOrdem = false }) {
+                    OrdemEstoque.entries.forEach { opcao ->
+                        DropdownMenuItem(
+                            text = { Text("Ordenar por ${opcao.rotulo.lowercase()}") },
+                            onClick = {
+                                menuOrdem = false
+                                onOrdemChange(opcao)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        if (produtos.isEmpty()) {
+            Text(
+                text = if (busca.isNotBlank()) "Nenhum produto encontrado para \"${busca.trim()}\"."
+                else "Nenhum produto ainda. Escaneie o primeiro!",
+                style = MaterialTheme.typography.bodyMedium,
+                color = cores.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 24.dp),
             )
         }
 

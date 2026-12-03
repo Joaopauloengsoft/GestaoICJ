@@ -172,7 +172,10 @@ fun AppNav(
                 val produtos by estoqueVm.produtos.collectAsStateWithLifecycle()
                 val busca by estoqueVm.busca.collectAsStateWithLifecycle()
                 val total by estoqueVm.totalCadastrados.collectAsStateWithLifecycle()
+                val ordem by estoqueVm.ordem.collectAsStateWithLifecycle()
                 EstoqueScreen(
+                    ordem = ordem,
+                    onOrdemChange = estoqueVm::onOrdemChange,
                     produtos = produtos,
                     busca = busca,
                     onBuscaChange = estoqueVm::onBuscaChange,
