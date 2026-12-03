@@ -1,5 +1,17 @@
 package com.gestaoicj.app.ui.perfil
 
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.Lock
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,7 +64,23 @@ fun MeusDadosScreen(
     perfil: Perfil,
     onSair: () -> Unit,
     modifier: Modifier = Modifier,
+    onSalvarNome: (String) -> Unit = {},
+    onAlterarSenha: (atual: String, nova: String) -> Unit = { _, _ -> },
 ) {
+    var dialogo by rememberSaveable { mutableStateOf<String?>(null) }
+
+    when (dialogo) {
+        "nome" -> DialogoNome(
+            nomeAtual = perfil.nome,
+            onConfirmar = { onSalvarNome(it); dialogo = null },
+            onCancelar = { dialogo = null },
+        )
+        "senha" -> DialogoSenha(
+            onConfirmar = { atual, nova -> onAlterarSenha(atual, nova); dialogo = null },
+            onCancelar = { dialogo = null },
+        )
+    }
+
     BoxWithConstraints(
         modifier = modifier
             .fillMaxSize()
@@ -81,7 +109,11 @@ fun MeusDadosScreen(
                     Cabecalho()
                     DadosPessoais(perfil)
                 }
-                Rodape(onSair)
+                Rodape(
+                    onEditarNome = { dialogo = "nome" },
+                    onAlterarSenha = { dialogo = "senha" },
+                    onSair = onSair,
+                )
             }
         }
     }
@@ -138,7 +170,7 @@ private fun DadosPessoais(perfil: Perfil) {
         CartaoPerfil(perfil)
 
         Text(
-            text = "Para atualizar seus dados, fale com o administrador da sua organização.",
+            text = "Você pode alterar seu nome e sua senha abaixo.",
             style = tipografia.bodySmall.copy(lineHeight = 19.5.sp),
             color = cores.onSurfaceVariant,
         )
@@ -230,43 +262,109 @@ private fun DadoDoPerfil(rotulo: String, valor: String) {
 }
 
 @Composable
-private fun Rodape(onSair: () -> Unit) {
-    val forma = MaterialTheme.shapes.large
-    val corTexto = MaterialTheme.colorScheme.onBackground
-
+private fun Rodape(onEditarNome: () -> Unit, onAlterarSenha: () -> Unit, onSair: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(
+        BotaoAcao(Icons.Outlined.Edit, "Editar nome", onEditarNome)
+        BotaoAcao(Icons.Outlined.Lock, "Alterar senha", onAlterarSenha)
+        BotaoAcao(Icons.AutoMirrored.Outlined.Logout, "Sair", onSair)
+        RodapeCopyright()
+    }
+}
+
+@Composable
+private fun BotaoAcao(icone: ImageVector, texto: String, onClick: () -> Unit) {
+    val forma = MaterialTheme.shapes.large
+    val corTexto = MaterialTheme.colorScheme.onBackground
+    Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(52.dp)
                 .clip(forma)
                 .border(1.dp, MaterialTheme.extraColors.borderStrong, forma)
-                .clickable(role = Role.Button, onClick = onSair)
+                .clickable(role = Role.Button, onClick = onClick)
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Icon(
-                imageVector = Icons.AutoMirrored.Outlined.Logout,
+                imageVector = icone,
                 contentDescription = null,
                 tint = corTexto,
                 modifier = Modifier.size(18.dp),
             )
             // O texto ocupa o espaço restante e fica centralizado nele.
             Text(
-                text = "Sair",
+                text = texto,
                 style = MaterialTheme.typography.titleSmall.copy(fontSize = 15.sp),
                 color = corTexto,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.weight(1f),
             )
         }
+}
 
-        RodapeCopyright()
-    }
+@Composable
+private fun DialogoNome(nomeAtual: String, onConfirmar: (String) -> Unit, onCancelar: () -> Unit) {
+    var nome by rememberSaveable { mutableStateOf(nomeAtual.takeIf { it != "—" } ?: "") }
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        title = { Text("Editar nome") },
+        text = {
+            OutlinedTextField(
+                value = nome,
+                onValueChange = { nome = it },
+                label = { Text("Nome") },
+                singleLine = true,
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = { onConfirmar(nome) }, enabled = nome.isNotBlank()) { Text("Salvar") }
+        },
+        dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } },
+    )
+}
+
+@Composable
+private fun DialogoSenha(onConfirmar: (String, String) -> Unit, onCancelar: () -> Unit) {
+    var atual by rememberSaveable { mutableStateOf("") }
+    var nova by rememberSaveable { mutableStateOf("") }
+    var confirmacao by rememberSaveable { mutableStateOf("") }
+    val diferentes = confirmacao.isNotEmpty() && confirmacao != nova
+    AlertDialog(
+        onDismissRequest = onCancelar,
+        title = { Text("Alterar senha") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedTextField(
+                    value = atual, onValueChange = { atual = it },
+                    label = { Text("Senha atual") }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                )
+                OutlinedTextField(
+                    value = nova, onValueChange = { nova = it },
+                    label = { Text("Nova senha (mín. 6)") }, singleLine = true,
+                    visualTransformation = PasswordVisualTransformation(),
+                )
+                OutlinedTextField(
+                    value = confirmacao, onValueChange = { confirmacao = it },
+                    label = { Text("Confirme a nova senha") }, singleLine = true,
+                    isError = diferentes,
+                    supportingText = if (diferentes) {{ Text("As senhas não conferem") }} else null,
+                    visualTransformation = PasswordVisualTransformation(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirmar(atual, nova) },
+                enabled = atual.isNotEmpty() && nova.length >= 6 && nova == confirmacao,
+            ) { Text("Alterar") }
+        },
+        dismissButton = { TextButton(onClick = onCancelar) { Text("Cancelar") } },
+    )
 }
 
 /** "Maria Oliveira" → "MO" (primeira letra do primeiro e do último nome). */

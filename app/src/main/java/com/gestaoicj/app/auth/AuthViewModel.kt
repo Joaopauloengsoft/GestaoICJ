@@ -67,6 +67,10 @@ class AuthViewModel @Inject constructor(
 
     suspend fun recuperarSenha(email: String): Result<Unit> = repo.recuperarSenha(email)
 
+    suspend fun atualizarNome(nome: String): Result<Unit> = repo.atualizarNome(nome)
+
+    suspend fun alterarSenha(atual: String, nova: String): Result<Unit> = repo.alterarSenha(atual, nova)
+
     fun sair() {
         repo.sair()
         _state.value = AuthUiState(logado = false)

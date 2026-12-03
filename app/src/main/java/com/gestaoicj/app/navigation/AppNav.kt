@@ -22,6 +22,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import com.gestaoicj.app.auth.AuthViewModel
+import com.gestaoicj.app.data.repository.mensagemAmigavel
 import com.gestaoicj.app.ui.cadastro.CadastroContaScreen
 import com.gestaoicj.app.ui.estoque.EstoqueScreen
 import com.gestaoicj.app.ui.estoque.EstoqueViewModel
@@ -91,7 +92,7 @@ fun AppNav(
                                 onFailure = { erro ->
                                     Toast.makeText(
                                         context,
-                                        erro.message ?: "Não foi possível enviar o e-mail.",
+                                        erro.mensagemAmigavel(),
                                         Toast.LENGTH_LONG
                                     ).show()
                                 }
@@ -286,6 +287,22 @@ fun AppNav(
                 val usuario by authVm.usuario.collectAsStateWithLifecycle()
                 MeusDadosScreen(
                     perfil = usuario.paraPerfil(),
+                    onSalvarNome = { nome ->
+                        scope.launch {
+                            authVm.atualizarNome(nome).fold(
+                                onSuccess = { avisar(context, "Nome atualizado.") },
+                                onFailure = { avisar(context, it.mensagemAmigavel()) }
+                            )
+                        }
+                    },
+                    onAlterarSenha = { atual, nova ->
+                        scope.launch {
+                            authVm.alterarSenha(atual, nova).fold(
+                                onSuccess = { avisar(context, "Senha alterada com sucesso.") },
+                                onFailure = { avisar(context, it.mensagemAmigavel()) }
+                            )
+                        }
+                    },
                     onSair = {
                         authVm.sair()
                         nav.navigate(Screen.Login.route) {
@@ -298,6 +315,9 @@ fun AppNav(
         }
     }
 }
+
+private fun avisar(context: android.content.Context, mensagem: String) =
+    Toast.makeText(context, mensagem, Toast.LENGTH_LONG).show()
 
 private fun goToEstoque(nav: NavHostController) {
     nav.navigate(Screen.Estoque.route) {
