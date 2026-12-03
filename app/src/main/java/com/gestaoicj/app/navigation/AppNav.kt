@@ -150,9 +150,12 @@ fun AppNav(
                     .collectAsStateWithLifecycle()
                 val codigoInicial by estoqueVm.codigoInicialParaCadastro.collectAsStateWithLifecycle()
                 val erro by estoqueVm.operacaoErro.collectAsStateWithLifecycle()
+                val sugestao by estoqueVm.sugestao.collectAsStateWithLifecycle()
                 CadastroProdutoScreen(
                     carregando = false,
                     erro = erro,
+                    sugestao = sugestao,
+                    onCodigoChange = estoqueVm::buscarSugestao,
                     codigoExterno = codigoInicial.ifEmpty { codigoEscaneado },
                     onEscanear = { nav.navigate(Screen.Scanner.route) },
                     onSalvar = { codigo, nome, qtd, minimo, unidade ->
@@ -161,6 +164,7 @@ fun AppNav(
                     },
                     onVoltar = {
                         estoqueVm.limparCodigoInicialParaCadastro()
+                        estoqueVm.limparSugestao()
                         nav.navigateUp()
                     }
                 )

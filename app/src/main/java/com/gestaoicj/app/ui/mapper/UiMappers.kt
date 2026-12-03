@@ -33,6 +33,7 @@ fun ProdutoEntity.paraTela() = Produto(
     unidade = unidade,
     estoqueMinimo = estoqueMinimo,
     estoqueBaixo = quantidade <= estoqueMinimo,
+    imagemUrl = imagemUrl,
 )
 
 fun ProdutoEntity.paraReposicao() = ProdutoParaRepor(

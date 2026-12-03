@@ -8,6 +8,10 @@ import com.gestaoicj.app.data.local.entity.ProdutoEntity
 import com.gestaoicj.app.data.local.entity.TipoMovimento
 import com.gestaoicj.app.data.repository.AuthRepository
 import com.gestaoicj.app.data.repository.EstoqueRepository
+import com.gestaoicj.app.data.repository.ProdutoInfoRepository
+import com.gestaoicj.app.data.repository.SugestaoProduto
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import com.gestaoicj.app.data.repository.mensagemAmigavel
 import com.gestaoicj.app.ui.historico.FiltroMovimentacao
 import com.gestaoicj.app.ui.historico.Movimentacao
@@ -37,6 +41,7 @@ import javax.inject.Inject
 class EstoqueViewModel @Inject constructor(
     private val authRepo: AuthRepository,
     private val repo: EstoqueRepository,
+    private val infoRepo: ProdutoInfoRepository,
 ) : ViewModel() {
 
     private companion object {
@@ -118,11 +123,37 @@ class EstoqueViewModel @Inject constructor(
 
     fun selecionarProduto(produto: Produto) { _produtoSelecionado.value = produto }
 
+    // Sugestão de nome/foto vinda da API Open Food Facts (Retrofit)
+    private val _sugestao = MutableStateFlow<SugestaoProduto?>(null)
+    val sugestao: StateFlow<SugestaoProduto?> = _sugestao
+    private var buscaSugestao: Job? = null
+
+    fun buscarSugestao(codigo: String) {
+        buscaSugestao?.cancel()
+        val cod = codigo.trim()
+        if (_sugestao.value?.codigo != cod) _sugestao.value = null
+        if (cod.length < 8) return
+        buscaSugestao = viewModelScope.launch {
+            delay(500) // espera o usuário parar de digitar
+            // sem internet ou código fora da base: o cadastro segue normal
+            infoRepo.buscarSugestao(cod).onSuccess { _sugestao.value = it }
+        }
+    }
+
+    fun limparSugestao() {
+        buscaSugestao?.cancel()
+        _sugestao.value = null
+    }
+
     fun cadastrarProduto(codigo: String, nome: String, qtdInicial: Int, minimo: Int, unidade: String) {
         viewModelScope.launch {
             val u = authRepo.uidAtual ?: return@launch
-            repo.cadastrarProduto(u, codigo, nome, qtdInicial, minimo, unidade)
-                .onSuccess { _operacaoConcluida.tryEmit(Unit) }
+            val imagem = _sugestao.value?.takeIf { it.codigo == codigo.trim() }?.imagemUrl
+            repo.cadastrarProduto(u, codigo, nome, qtdInicial, minimo, unidade, imagem)
+                .onSuccess {
+                    limparSugestao()
+                    _operacaoConcluida.tryEmit(Unit)
+                }
                 .onFailure { _operacaoErro.value = it.mensagemAmigavel() }
         }
     }

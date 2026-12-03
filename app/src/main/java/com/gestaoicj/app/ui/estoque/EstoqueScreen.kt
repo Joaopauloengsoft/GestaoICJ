@@ -1,5 +1,8 @@
 package com.gestaoicj.app.ui.estoque
 
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,6 +55,7 @@ data class Produto(
     val unidade: String,
     val estoqueMinimo: Int = 0,
     val estoqueBaixo: Boolean = false,
+    val imagemUrl: String? = null,
 )
 
 @Composable
@@ -247,6 +251,16 @@ private fun LinhaDeProduto(produto: Produto, ultimo: Boolean, onClick: () -> Uni
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
+                if (produto.imagemUrl != null) {
+                    AsyncImage(
+                        model = produto.imagemUrl,
+                        contentDescription = null,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .size(40.dp)
+                            .clip(MaterialTheme.shapes.small),
+                    )
+                }
                 Column(
                     modifier = Modifier.weight(1f),
                     verticalArrangement = Arrangement.spacedBy(6.dp),

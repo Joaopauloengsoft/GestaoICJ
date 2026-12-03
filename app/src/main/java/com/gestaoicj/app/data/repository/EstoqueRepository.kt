@@ -47,7 +47,8 @@ class EstoqueRepository @Inject constructor(
         nome: String,
         qtdInicial: Int,
         minimo: Int,
-        unidade: String = "un"
+        unidade: String = "un",
+        imagemUrl: String? = null
     ): Result<ProdutoEntity> = resultado {
         val cod = codigo.trim()
         require(cod.isNotEmpty()) { "Código de barras inválido" }
@@ -71,6 +72,7 @@ class EstoqueRepository @Inject constructor(
                     nome = nome.trim(),
                     estoqueMinimo = minimo,
                     unidade = unidade.trim(),
+                    imagemUrl = imagemUrl ?: existente.imagemUrl,
                     quantidade = existente.quantidade + qtdInicial,
                     excluido = false,
                     updatedAt = agora,
@@ -85,6 +87,7 @@ class EstoqueRepository @Inject constructor(
                     quantidade = qtdInicial,
                     estoqueMinimo = minimo,
                     unidade = unidade.trim(),
+                    imagemUrl = imagemUrl,
                     createdAt = agora,
                     updatedAt = agora
                 )

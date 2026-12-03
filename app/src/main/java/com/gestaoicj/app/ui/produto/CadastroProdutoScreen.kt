@@ -1,5 +1,9 @@
 package com.gestaoicj.app.ui.produto
 
+import androidx.compose.ui.layout.ContentScale
+import coil.compose.AsyncImage
+import com.gestaoicj.app.data.repository.SugestaoProduto
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -60,6 +64,8 @@ fun CadastroProdutoScreen(
     modifier: Modifier = Modifier,
     codigoExterno: String = "",
     onEscanear: () -> Unit = {},
+    sugestao: SugestaoProduto? = null,
+    onCodigoChange: (String) -> Unit = {},
 ) {
     var codigo by rememberSaveable { mutableStateOf(codigoExterno) }
 
@@ -67,6 +73,9 @@ fun CadastroProdutoScreen(
         if (codigoExterno.isNotBlank()) codigo = codigoExterno
     }
     var nome by rememberSaveable { mutableStateOf("") }
+
+    // a cada código digitado/lido, o ViewModel consulta a API pública
+    LaunchedEffect(codigo) { onCodigoChange(codigo) }
     var qtdInicial by rememberSaveable { mutableStateOf("") }
     var minimo by rememberSaveable { mutableStateOf("") }
     var unidade by rememberSaveable { mutableStateOf("") }
@@ -137,6 +146,13 @@ fun CadastroProdutoScreen(
                                     modifier = Modifier.size(20.dp),
                                 )
                             }
+                        }
+
+                        if (sugestao != null && sugestao.codigo == codigo.trim()) {
+                            CartaoSugestao(
+                                sugestao = sugestao,
+                                onUsar = { nome = sugestao.nome },
+                            )
                         }
 
                         CampoFormulario(
@@ -225,6 +241,57 @@ fun CadastroProdutoScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun CartaoSugestao(sugestao: SugestaoProduto, onUsar: () -> Unit) {
+    val cores = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.medium)
+            .background(cores.surfaceVariant)
+            .border(1.dp, cores.outline, MaterialTheme.shapes.medium)
+            .padding(12.dp),
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (sugestao.imagemUrl != null) {
+            AsyncImage(
+                model = sugestao.imagemUrl,
+                contentDescription = "Foto do produto",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(MaterialTheme.shapes.small),
+            )
+        }
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = "Sugestão (Open Food Facts)",
+                style = MaterialTheme.typography.labelSmall,
+                color = cores.onSurfaceVariant,
+            )
+            Text(
+                text = sugestao.nome,
+                style = MaterialTheme.typography.bodyMedium,
+                color = cores.onBackground,
+                maxLines = 2,
+            )
+        }
+        Text(
+            text = "Usar",
+            style = MaterialTheme.typography.labelLarge,
+            color = cores.primary,
+            modifier = Modifier
+                .clip(MaterialTheme.shapes.small)
+                .clickable(role = Role.Button, onClick = onUsar)
+                .padding(horizontal = 8.dp, vertical = 6.dp),
+        )
     }
 }
 
