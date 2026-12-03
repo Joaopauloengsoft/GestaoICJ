@@ -35,6 +35,18 @@ class ProdutoInfoRepositoryTest {
     }
 
     @Test
+    fun naoRepeteMarcaQueJaEstaNoNome() = runBlocking {
+        val api = ApiFalsa(
+            RespostaProdutoDto(
+                status = 1,
+                product = ProdutoDto(nome = "Refrigerante Coca-Cola 2Lt", marcas = "Coca-Cola", quantidade = "2l")
+            )
+        )
+        val sugestao = ProdutoInfoRepository(api).buscarSugestao("7894900011517").getOrThrow()!!
+        assertEquals("Refrigerante Coca-Cola 2Lt", sugestao.nome)
+    }
+
+    @Test
     fun produtoNaoEncontradoDevolveNull() = runBlocking {
         val api = ApiFalsa(RespostaProdutoDto(status = 0))
         assertNull(ProdutoInfoRepository(api).buscarSugestao("7894900011517").getOrThrow())

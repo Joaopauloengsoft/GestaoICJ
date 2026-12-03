@@ -31,9 +31,12 @@ class ProdutoInfoRepository @Inject constructor(
             } else {
                 val nomeBase = p.nomePt?.takeIf { it.isNotBlank() } ?: p.nome?.takeIf { it.isNotBlank() }
                 nomeBase?.let {
-                    val marca = p.marcas?.split(",")?.firstOrNull()?.trim()?.takeIf { m -> m.isNotEmpty() }
-                    val nome = listOfNotNull(it.trim(), marca, p.quantidade?.trim()?.takeIf { q -> q.isNotEmpty() })
-                        .joinToString(" ")
+                    val base = it.trim()
+                    // só acrescenta marca e quantidade se ainda não fizerem parte do nome
+                    fun extra(valor: String?) = valor?.trim()
+                        ?.takeIf { v -> v.isNotEmpty() && !base.contains(v, ignoreCase = true) }
+                    val marca = extra(p.marcas?.split(",")?.firstOrNull())
+                    val nome = listOfNotNull(base, marca, extra(p.quantidade)).joinToString(" ")
                     SugestaoProduto(cod, nome, p.imagemUrl)
                 }
             }
