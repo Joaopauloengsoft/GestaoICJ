@@ -41,6 +41,8 @@ import com.gestaoicj.app.ui.produto.CadastroProdutoScreen
 import com.gestaoicj.app.ui.produto.EditarProdutoScreen
 import com.gestaoicj.app.ui.scanner.ScannerScreen
 import com.gestaoicj.app.ui.reposicao.ReposicaoScreen
+import com.gestaoicj.app.ui.reposicao.textoListaDeReposicao
+import android.content.Intent
 import kotlinx.coroutines.launch
 
 @Composable
@@ -297,7 +299,23 @@ fun AppNav(
 
             composable(Screen.Reposicao.route) {
                 val produtos by estoqueVm.reposicao.collectAsStateWithLifecycle()
-                ReposicaoScreen(produtos = produtos)
+                ReposicaoScreen(
+                    produtos = produtos,
+                    onRepor = { item ->
+                        scope.launch {
+                            if (estoqueVm.selecionarProdutoPorId(item.id)) {
+                                nav.navigate(Screen.Movimento.rota(item.id))
+                            }
+                        }
+                    },
+                    onCompartilhar = {
+                        val envio = Intent(Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(Intent.EXTRA_TEXT, textoListaDeReposicao(produtos))
+                        }
+                        context.startActivity(Intent.createChooser(envio, "Compartilhar lista"))
+                    },
+                )
             }
 
             composable(Screen.Historico.route) {

@@ -1,5 +1,7 @@
 package com.gestaoicj.app.ui.reposicao
 
+import androidx.compose.ui.semantics.Role
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
@@ -43,12 +45,27 @@ data class ProdutoParaRepor(
     val unidade: String,
 ) {
     val abaixoDoMinimo: Boolean get() = estoqueAtual < estoqueMinimo
+
+    /** Quanto falta para voltar ao mínimo (0 quando está exatamente no mínimo). */
+    val quantidadeFaltante: Int get() = (estoqueMinimo - estoqueAtual).coerceAtLeast(0)
+}
+
+/** Texto da lista de compras compartilhada (WhatsApp, e-mail...). */
+fun textoListaDeReposicao(produtos: List<ProdutoParaRepor>): String = buildString {
+    appendLine("*Lista de reposição - Gestão ICJ*")
+    appendLine()
+    produtos.forEach { p ->
+        val falta = if (p.quantidadeFaltante > 0) "faltam ${p.quantidadeFaltante}" else "no mínimo"
+        appendLine("• ${p.nome} (${p.codigo}): ${p.estoqueAtual}/${p.estoqueMinimo} ${p.unidade} - $falta")
+    }
 }
 
 @Composable
 fun ReposicaoScreen(
     produtos: List<ProdutoParaRepor>,
     modifier: Modifier = Modifier,
+    onRepor: (ProdutoParaRepor) -> Unit = {},
+    onCompartilhar: () -> Unit = {},
 ) {
     Column(
         modifier = modifier
@@ -68,10 +85,20 @@ fun ReposicaoScreen(
                 titulo = "Reposição",
                 subtitulo = "Lista automática: produtos com estoque atual menor ou igual ao mínimo definido no cadastro.",
             )
-            ListaDeReposicao(
-                produtos = produtos,
-                modifier = Modifier.weight(1f, fill = false),
-            )
+            if (produtos.isEmpty()) {
+                Text(
+                    text = "Tudo em dia! Nenhum produto está no estoque mínimo.",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                ListaDeReposicao(
+                    produtos = produtos,
+                    onRepor = onRepor,
+                    onCompartilhar = onCompartilhar,
+                    modifier = Modifier.weight(1f, fill = false),
+                )
+            }
         }
         RodapeCopyright()
     }
@@ -80,6 +107,8 @@ fun ReposicaoScreen(
 @Composable
 private fun ListaDeReposicao(
     produtos: List<ProdutoParaRepor>,
+    onRepor: (ProdutoParaRepor) -> Unit,
+    onCompartilhar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val forma = MaterialTheme.shapes.medium
@@ -121,28 +150,49 @@ private fun ListaDeReposicao(
                     .border(1.dp, cores.outline, forma),
             ) {
                 itemsIndexed(produtos, key = { _, produto -> produto.id }) { indice, produto ->
-                    LinhaDeReposicao(produto, ultimo = indice == produtos.lastIndex)
+                    LinhaDeReposicao(produto, ultimo = indice == produtos.lastIndex, onClick = { onRepor(produto) })
                 }
             }
         }
 
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = "$abaixo abaixo do mínimo · $noMinimo no mínimo",
+                style = MaterialTheme.typography.bodySmall.copy(lineHeight = 19.5.sp),
+                color = cores.onSurfaceVariant,
+            )
+            Text(
+                text = "Compartilhar",
+                style = MaterialTheme.typography.labelLarge,
+                color = cores.primary,
+                modifier = Modifier
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable(role = Role.Button, onClick = onCompartilhar)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
         Text(
-            text = "$abaixo abaixo do mínimo · $noMinimo no mínimo",
-            style = MaterialTheme.typography.bodySmall.copy(lineHeight = 19.5.sp),
+            text = "Toque em um produto para registrar a entrada.",
+            style = MaterialTheme.typography.labelSmall,
             color = cores.onSurfaceVariant,
         )
     }
 }
 
 @Composable
-private fun LinhaDeReposicao(produto: ProdutoParaRepor, ultimo: Boolean) {
+private fun LinhaDeReposicao(produto: ProdutoParaRepor, ultimo: Boolean, onClick: () -> Unit) {
     val cores = MaterialTheme.colorScheme
     val destaque = MaterialTheme.extraColors.accent
 
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 124.dp),
+            .heightIn(min = 124.dp)
+            .clickable(role = Role.Button, onClick = onClick),
     ) {
         Column(
             modifier = Modifier
@@ -179,10 +229,17 @@ private fun LinhaDeReposicao(produto: ProdutoParaRepor, ultimo: Boolean) {
                     modifier = Modifier.weight(1f),
                 )
                 Comparacao(
-                    rotulo = "Mínimo cadastrado",
+                    rotulo = "Mínimo",
                     numero = produto.estoqueMinimo,
                     unidade = produto.unidade,
                     corNumero = cores.onBackground,
+                    modifier = Modifier.weight(1f),
+                )
+                Comparacao(
+                    rotulo = "Faltam",
+                    numero = produto.quantidadeFaltante,
+                    unidade = produto.unidade,
+                    corNumero = if (produto.quantidadeFaltante > 0) destaque else cores.onBackground,
                     modifier = Modifier.weight(1f),
                 )
             }

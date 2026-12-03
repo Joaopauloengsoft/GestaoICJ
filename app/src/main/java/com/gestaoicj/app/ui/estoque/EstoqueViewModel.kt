@@ -138,6 +138,14 @@ class EstoqueViewModel @Inject constructor(
 
     fun selecionarProduto(produto: Produto) { _produtoSelecionado.value = produto }
 
+    /** Usado pela tela Reposição, que só conhece o id do produto. */
+    suspend fun selecionarProdutoPorId(id: String): Boolean {
+        val u = authRepo.uidAtual ?: return false
+        val entidade = repo.buscarProdutoPorId(u, id) ?: return false
+        selecionarProduto(entidade.paraTela())
+        return true
+    }
+
     // Sugestão de nome/foto vinda da API Open Food Facts (Retrofit)
     private val _sugestao = MutableStateFlow<SugestaoProduto?>(null)
     val sugestao: StateFlow<SugestaoProduto?> = _sugestao
