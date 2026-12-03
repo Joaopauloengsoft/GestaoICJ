@@ -1,5 +1,7 @@
 package com.gestaoicj.app.ui.movimento
 
+import androidx.compose.ui.focus.FocusDirection
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -52,14 +54,15 @@ fun MovimentoScreen(
     produto: Produto?,
     carregando: Boolean,
     erro: String?,
-    onEntrada: (quantidade: Int) -> Unit,
-    onSaida: (quantidade: Int, motivo: MotivoSaida) -> Unit,
+    onEntrada: (quantidade: Int, observacao: String) -> Unit,
+    onSaida: (quantidade: Int, motivo: MotivoSaida, observacao: String) -> Unit,
     onVoltar: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var tipo by rememberSaveable { mutableStateOf(TipoOperacao.ENTRADA) }
     var quantidade by rememberSaveable { mutableStateOf("") }
     var motivo by rememberSaveable { mutableStateOf(MotivoSaida.VENDA) }
+    var observacao by rememberSaveable { mutableStateOf("") }
     val focusManager = LocalFocusManager.current
 
     Column(
@@ -89,16 +92,39 @@ fun MovimentoScreen(
                     placeholder = "0",
                     keyboardOptions = KeyboardOptions(
                         keyboardType = KeyboardType.Number,
+                        imeAction = ImeAction.Next,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onNext = { focusManager.moveFocus(FocusDirection.Down) },
+                    ),
+                )
+
+                // Atalhos: cada leitura costuma ser +1, mas dá para somar mais
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(1, 5, 10).forEach { passo ->
+                        AtalhoQuantidade("+$passo") {
+                            quantidade = ((quantidade.toIntOrNull() ?: 0) + passo).toString()
+                        }
+                    }
+                }
+
+                if (tipo == TipoOperacao.SAIDA) {
+                    ToggleMotivo(selecionado = motivo, onSelecionar = { motivo = it })
+                }
+
+                CampoFormulario(
+                    rotulo = "Observação (opcional)",
+                    valor = observacao,
+                    onValorChange = { observacao = it.take(140) },
+                    placeholder = "Ex: nota fiscal 123, doação, avaria",
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Sentences,
                         imeAction = ImeAction.Done,
                     ),
                     keyboardActions = KeyboardActions(
                         onDone = { focusManager.clearFocus() },
                     ),
                 )
-
-                if (tipo == TipoOperacao.SAIDA) {
-                    ToggleMotivo(selecionado = motivo, onSelecionar = { motivo = it })
-                }
 
                 if (erro != null) {
                     Text(
@@ -115,10 +141,26 @@ fun MovimentoScreen(
             onConfirmar = {
                 focusManager.clearFocus()
                 val qtd = quantidade.toIntOrNull() ?: 0
-                if (tipo == TipoOperacao.ENTRADA) onEntrada(qtd) else onSaida(qtd, motivo)
+                if (tipo == TipoOperacao.ENTRADA) onEntrada(qtd, observacao) else onSaida(qtd, motivo, observacao)
             },
             onVoltar = onVoltar,
         )
+    }
+}
+
+@Composable
+private fun AtalhoQuantidade(texto: String, onClick: () -> Unit) {
+    val cores = MaterialTheme.colorScheme
+    Box(
+        modifier = Modifier
+            .clip(MaterialTheme.shapes.small)
+            .background(cores.surfaceVariant)
+            .border(1.dp, cores.outline, MaterialTheme.shapes.small)
+            .clickable(role = Role.Button, onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(texto, style = MaterialTheme.typography.labelLarge, color = cores.onBackground)
     }
 }
 
@@ -289,8 +331,8 @@ private fun MovimentoPreview(darkTheme: Boolean) {
             produto = Produto("1", "Papel A4 500 folhas", "ICJ-001", "Papelaria", 24, "resmas"),
             carregando = false,
             erro = null,
-            onEntrada = {},
-            onSaida = { _, _ -> },
+            onEntrada = { _, _ -> },
+            onSaida = { _, _, _ -> },
             onVoltar = {},
         )
     }

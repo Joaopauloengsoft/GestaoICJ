@@ -121,6 +121,27 @@ class BancoDeDadosTest {
     }
 
     @Test
+    fun desfazerGeraEstornoSemApagarHistorico() = runBlocking {
+        val p = repo.cadastrarProduto(uid, "789", "Caneta", qtdInicial = 10, minimo = 1).getOrThrow()
+        val saida = repo.registrarMovimento(uid, p.id, TipoMovimento.SAIDA, 4, MotivoSaida.VENDA).getOrThrow()
+        val estorno = repo.estornarMovimento(uid, saida.id).getOrThrow()
+
+        assertEquals(TipoMovimento.ENTRADA.name, estorno.tipo)
+        assertEquals(10, db.produtoDao().buscarPorId(p.id)!!.quantidade)
+        // estoque inicial + saída + estorno: nada foi apagado
+        val historico = db.movimentoDao().observarHistorico(uid, null, null, 0, Long.MAX_VALUE).first()
+        assertEquals(3, historico.size)
+    }
+
+    @Test
+    fun historicoFiltraPorProduto() = runBlocking {
+        val a = repo.cadastrarProduto(uid, "111", "Caneta", 1, 0).getOrThrow()
+        repo.cadastrarProduto(uid, "222", "Lápis", 1, 0).getOrThrow()
+        val doProduto = db.movimentoDao().observarHistorico(uid, null, null, 0, Long.MAX_VALUE, a.id).first()
+        assertEquals(listOf(a.id), doProduto.map { it.produtoId })
+    }
+
+    @Test
     fun codigoDeBarrasNaoPodeRepetir() = runBlocking {
         repo.cadastrarProduto(uid, "789", "Caneta", 1, 0).getOrThrow()
         assertTrue(repo.cadastrarProduto(uid, "789", "Lápis", 1, 0).isFailure)

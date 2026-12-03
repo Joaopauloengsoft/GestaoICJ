@@ -173,23 +173,43 @@ class EstoqueViewModel @Inject constructor(
         }
     }
 
-    fun registrarEntrada(quantidade: Int) {
+    /** Avisa a tela que um movimento foi gravado e pode ser desfeito (Snackbar). */
+    data class MovimentoDesfazivel(val id: String, val mensagem: String)
+
+    private val _desfazer = MutableSharedFlow<MovimentoDesfazivel>(extraBufferCapacity = 1)
+    val desfazer: SharedFlow<MovimentoDesfazivel> = _desfazer
+
+    private val _aviso = MutableSharedFlow<String>(extraBufferCapacity = 1)
+    val aviso: SharedFlow<String> = _aviso
+
+    fun registrarEntrada(quantidade: Int, observacao: String? = null) =
+        registrar(TipoMovimento.ENTRADA, quantidade, null, observacao)
+
+    fun registrarSaida(quantidade: Int, motivo: MotivoSaida, observacao: String? = null) =
+        registrar(TipoMovimento.SAIDA, quantidade, motivo, observacao)
+
+    private fun registrar(tipo: TipoMovimento, quantidade: Int, motivo: MotivoSaida?, observacao: String?) {
         viewModelScope.launch {
             val u = authRepo.uidAtual ?: return@launch
-            val id = _produtoSelecionado.value?.id ?: return@launch
-            repo.registrarMovimento(u, id, TipoMovimento.ENTRADA, quantidade)
-                .onSuccess { _operacaoConcluida.tryEmit(Unit) }
+            val produto = _produtoSelecionado.value ?: return@launch
+            repo.registrarMovimento(u, produto.id, tipo, quantidade, motivo, observacao)
+                .onSuccess { mov ->
+                    _operacaoConcluida.tryEmit(Unit)
+                    val acao = if (tipo == TipoMovimento.ENTRADA) "Entrada" else "Saída"
+                    _desfazer.tryEmit(
+                        MovimentoDesfazivel(mov.id, "$acao de ${mov.quantidade} ${produto.unidade} · ${produto.nome}")
+                    )
+                }
                 .onFailure { _operacaoErro.value = it.mensagemAmigavel() }
         }
     }
 
-    fun registrarSaida(quantidade: Int, motivo: MotivoSaida) {
+    fun desfazerMovimento(movimentoId: String) {
         viewModelScope.launch {
             val u = authRepo.uidAtual ?: return@launch
-            val id = _produtoSelecionado.value?.id ?: return@launch
-            repo.registrarMovimento(u, id, TipoMovimento.SAIDA, quantidade, motivo)
-                .onSuccess { _operacaoConcluida.tryEmit(Unit) }
-                .onFailure { _operacaoErro.value = it.mensagemAmigavel() }
+            repo.estornarMovimento(u, movimentoId)
+                .onSuccess { _aviso.tryEmit("Movimento desfeito.") }
+                .onFailure { _aviso.tryEmit(it.mensagemAmigavel()) }
         }
     }
 

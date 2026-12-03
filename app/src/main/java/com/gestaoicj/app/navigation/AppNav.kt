@@ -6,6 +6,11 @@ import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -52,9 +57,26 @@ fun AppNav(
     val currentRoute = backStackEntry?.destination?.route
 
     val mostrarBarra = bottomItems.any { it.screen.route == currentRoute }
+    val snackbar = remember { SnackbarHostState() }
+
+    // Depois de cada entrada/saída: Snackbar com "Desfazer" (gera um estorno)
+    LaunchedEffect(Unit) {
+        estoqueVm.desfazer.collect { mov ->
+            val resposta = snackbar.showSnackbar(
+                message = mov.mensagem,
+                actionLabel = "Desfazer",
+                duration = SnackbarDuration.Long,
+            )
+            if (resposta == SnackbarResult.ActionPerformed) estoqueVm.desfazerMovimento(mov.id)
+        }
+    }
+    LaunchedEffect(Unit) {
+        estoqueVm.aviso.collect { snackbar.showSnackbar(it) }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
+        snackbarHost = { SnackbarHost(snackbar) },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
         bottomBar = {
             if (mostrarBarra) {
@@ -226,13 +248,13 @@ fun AppNav(
                     produto = produto,
                     carregando = false,
                     erro = erro,
-                    onEntrada = { qtd ->
+                    onEntrada = { qtd, obs ->
                         estoqueVm.limparErroOperacao()
-                        estoqueVm.registrarEntrada(qtd)
+                        estoqueVm.registrarEntrada(qtd, obs)
                     },
-                    onSaida = { qtd, motivo ->
+                    onSaida = { qtd, motivo, obs ->
                         estoqueVm.limparErroOperacao()
-                        estoqueVm.registrarSaida(qtd, motivo)
+                        estoqueVm.registrarSaida(qtd, motivo, obs)
                     },
                     onVoltar = { nav.navigateUp() }
                 )

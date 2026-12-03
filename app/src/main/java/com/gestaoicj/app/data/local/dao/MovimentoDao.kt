@@ -45,6 +45,9 @@ interface MovimentoDao {
         produtoId: String? = null
     ): Flow<List<MovimentoComProduto>>
 
+    @Query("SELECT * FROM movimentos_estoque WHERE id = :id")
+    suspend fun buscarPorId(id: String): MovimentoEntity?
+
     // Sincronização (Etapa 9)
     @Query("SELECT * FROM movimentos_estoque WHERE usuario_id = :uid AND sincronizado = 0")
     suspend fun pendentes(uid: String): List<MovimentoEntity>

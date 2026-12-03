@@ -114,7 +114,7 @@ class EstoqueRepository @Inject constructor(
         quantidade: Int,
         motivo: MotivoSaida? = null,
         observacao: String? = null
-    ): Result<Int> = resultado {
+    ): Result<MovimentoEntity> = resultado {
         require(quantidade > 0) { "A quantidade deve ser maior que zero" }
         require(quantidade <= QTD_MAX) { "Quantidade muito grande" }
 
@@ -124,7 +124,7 @@ class EstoqueRepository @Inject constructor(
                 requireNotNull(motivo) { "Informe o motivo da saída: venda ou retirada" }
         }
 
-        val novaQuantidade = db.withTransaction {
+        val movimento = db.withTransaction {
             val quem = nomeDe(uid)
 
             val produto = produtoDao.buscarPorId(produtoId)
@@ -139,14 +139,35 @@ class EstoqueRepository @Inject constructor(
 
             val agora = System.currentTimeMillis()
             produtoDao.salvar(produto.copy(quantidade = nova, updatedAt = agora, sincronizado = false))
-            movimentoDao.inserir(
-                novoMovimento(uid, quem, produto.id, tipo, motivoFinal, quantidade, agora, observacao?.trim()?.ifEmpty { null })
-            )
-            nova
+            novoMovimento(uid, quem, produto.id, tipo, motivoFinal, quantidade, agora, observacao?.trim()?.ifEmpty { null })
+                .also { movimentoDao.inserir(it) }
         }
 
         scheduler.agendar()
-        novaQuantidade
+        movimento
+    }
+
+    /**
+     * Desfaz um movimento registrando o movimento contrário (estorno).
+     * O histórico nunca é apagado nem alterado: a correção também fica registrada.
+     */
+    suspend fun estornarMovimento(uid: String, movimentoId: String): Result<MovimentoEntity> = resultado {
+        val original = movimentoDao.buscarPorId(movimentoId)
+            ?.takeIf { it.usuarioId == uid }
+            ?: error("Movimento não encontrado")
+
+        val (tipo, motivo) = when (original.tipo) {
+            TipoMovimento.ENTRADA.name -> TipoMovimento.SAIDA to MotivoSaida.RETIRADA
+            else -> TipoMovimento.ENTRADA to null
+        }
+        registrarMovimento(
+            uid = uid,
+            produtoId = original.produtoId,
+            tipo = tipo,
+            quantidade = original.quantidade,
+            motivo = motivo,
+            observacao = "Estorno: movimento desfeito pelo usuário"
+        ).getOrThrow()
     }
 
     suspend fun editarProduto(
