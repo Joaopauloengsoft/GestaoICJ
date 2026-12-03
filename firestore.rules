@@ -1,0 +1,51 @@
+rules_version = '2';
+
+// Cada usuário só enxerga e altera os próprios dados:
+//   usuarios/{uid}, usuarios/{uid}/produtos e usuarios/{uid}/movimentos
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function dono(uid) {
+      return request.auth != null && request.auth.uid == uid;
+    }
+
+    match /usuarios/{uid} {
+      allow read: if dono(uid);
+      allow create, update: if dono(uid)
+        && request.resource.data.nome is string
+        && request.resource.data.nome.size() > 0
+        && request.resource.data.email is string;
+      allow delete: if false;
+
+      match /produtos/{produtoId} {
+        allow read: if dono(uid);
+        allow create, update: if dono(uid)
+          && request.resource.data.codigoBarras is string
+          && request.resource.data.codigoBarras.size() > 0
+          && request.resource.data.nome is string
+          && request.resource.data.nome.size() > 0
+          && request.resource.data.quantidade is int
+          && request.resource.data.quantidade >= 0
+          && request.resource.data.estoqueMinimo is int
+          && request.resource.data.estoqueMinimo >= 0;
+        // exclusão é lógica (campo excluido), nunca física
+        allow delete: if false;
+      }
+
+      match /movimentos/{movimentoId} {
+        allow read: if dono(uid);
+        allow create: if dono(uid)
+          && request.resource.data.usuarioId == uid
+          && request.resource.data.tipo in ['ENTRADA', 'SAIDA']
+          && request.resource.data.quantidade is int
+          && request.resource.data.quantidade > 0;
+        // reenvio do mesmo movimento é permitido, alteração dos valores não
+        allow update: if dono(uid)
+          && request.resource.data.tipo == resource.data.tipo
+          && request.resource.data.quantidade == resource.data.quantidade
+          && request.resource.data.produtoId == resource.data.produtoId;
+        allow delete: if false;
+      }
+    }
+  }
+}
