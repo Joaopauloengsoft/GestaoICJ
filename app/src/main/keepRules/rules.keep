@@ -10,3 +10,6 @@
 #-keepclassmembers class fqcn.of.javascript.interface.for.webview {
 #   public *;
 #}
+# DTOs da API Open Food Facts são preenchidos pelo Gson via reflexão
+-keep class com.gestaoicj.app.data.remote.RespostaProdutoDto { *; }
+-keep class com.gestaoicj.app.data.remote.ProdutoDto { *; }
