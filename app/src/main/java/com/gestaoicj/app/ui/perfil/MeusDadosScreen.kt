@@ -1,5 +1,6 @@
 package com.gestaoicj.app.ui.perfil
 
+import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Edit
 import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material3.AlertDialog
@@ -66,6 +67,8 @@ fun MeusDadosScreen(
     modifier: Modifier = Modifier,
     onSalvarNome: (String) -> Unit = {},
     onAlterarSenha: (atual: String, nova: String) -> Unit = { _, _ -> },
+    temaRotulo: String = "Sistema",
+    onAlternarTema: () -> Unit = {},
 ) {
     var dialogo by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -112,6 +115,8 @@ fun MeusDadosScreen(
                 Rodape(
                     onEditarNome = { dialogo = "nome" },
                     onAlterarSenha = { dialogo = "senha" },
+                    temaRotulo = temaRotulo,
+                    onAlternarTema = onAlternarTema,
                     onSair = onSair,
                 )
             }
@@ -262,13 +267,20 @@ private fun DadoDoPerfil(rotulo: String, valor: String) {
 }
 
 @Composable
-private fun Rodape(onEditarNome: () -> Unit, onAlterarSenha: () -> Unit, onSair: () -> Unit) {
+private fun Rodape(
+    onEditarNome: () -> Unit,
+    onAlterarSenha: () -> Unit,
+    temaRotulo: String,
+    onAlternarTema: () -> Unit,
+    onSair: () -> Unit,
+) {
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         BotaoAcao(Icons.Outlined.Edit, "Editar nome", onEditarNome)
         BotaoAcao(Icons.Outlined.Lock, "Alterar senha", onAlterarSenha)
+        BotaoAcao(Icons.Outlined.DarkMode, "Tema: $temaRotulo", onAlternarTema)
         BotaoAcao(Icons.AutoMirrored.Outlined.Logout, "Sair", onSair)
         RodapeCopyright()
     }

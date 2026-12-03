@@ -3,6 +3,8 @@ package com.gestaoicj.app.auth
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.gestaoicj.app.data.local.entity.UsuarioEntity
+import com.gestaoicj.app.data.preferencias.PreferenciasRepository
+import com.gestaoicj.app.data.preferencias.TemaApp
 import com.gestaoicj.app.data.repository.AuthRepository
 import com.gestaoicj.app.data.repository.mensagemAmigavel
 import dagger.hilt.android.lifecycle.HiltViewModel
@@ -26,7 +28,15 @@ data class AuthUiState(
 @HiltViewModel
 class AuthViewModel @Inject constructor(
     private val repo: AuthRepository,
+    private val preferencias: PreferenciasRepository,
 ) : ViewModel() {
+
+    val tema: StateFlow<TemaApp> = preferencias.tema
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TemaApp.Sistema)
+
+    fun alternarTema() {
+        viewModelScope.launch { preferencias.salvarTema(tema.value.proximo()) }
+    }
 
     private val _state = MutableStateFlow(AuthUiState(logado = repo.logado))
     val state: StateFlow<AuthUiState> = _state

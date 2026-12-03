@@ -360,8 +360,11 @@ fun AppNav(
 
             composable(Screen.Perfil.route) {
                 val usuario by authVm.usuario.collectAsStateWithLifecycle()
+                val tema by authVm.tema.collectAsStateWithLifecycle()
                 MeusDadosScreen(
                     perfil = usuario.paraPerfil(),
+                    temaRotulo = tema.rotulo,
+                    onAlternarTema = authVm::alternarTema,
                     onSalvarNome = { nome ->
                         scope.launch {
                             authVm.atualizarNome(nome).fold(
